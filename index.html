@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM 分發台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0d0b;
+    --surface: #1a1815;
+    --surface-hover: #221f1b;
+    --border: #2c2823;
+    --text: #ebe6da;
+    --muted: #898173;
+    --accent: #ff7849;
+    --accent-hover: #ff8c5a;
+    --accent-soft: rgba(255, 120, 73, 0.1);
+    --chatgpt: #10a37f;
+    --claude: #cc785c;
+    --gemini: #4285f4;
+    --perplexity: #20a39e;
+    --success: #10c995;
+    --error: #ff6868;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans TC', sans-serif;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(at 15% 5%, rgba(255, 120, 73, 0.07) 0, transparent 45%),
+      radial-gradient(at 85% 95%, rgba(204, 120, 92, 0.05) 0, transparent 45%);
+    background-attachment: fixed;
+    line-height: 1.5;
+  }
+
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 3.5rem 1.5rem 4rem;
+  }
+
+  header {
+    margin-bottom: 2.75rem;
+    text-align: center;
+  }
+
+  h1 {
+    font-family: 'Instrument Serif', serif;
+    font-style: italic;
+    font-size: clamp(2.75rem, 8vw, 4rem);
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  h1 .accent { color: var(--accent); }
+
+  .subtitle {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 1rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.65rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .section-label::before {
+    content: "";
+    width: 16px;
+    height: 1px;
+    background: var(--muted);
+    opacity: 0.5;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 180px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.98rem;
+    line-height: 1.65;
+    resize: vertical;
+    transition: border-color 0.2s ease;
+  }
+
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  textarea::placeholder {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .char-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: right;
+    margin-top: 0.4rem;
+    letter-spacing: 0.05em;
+  }
+
+  .prompts {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.65rem;
+  }
+
+  .prompt-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.95rem 1rem;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.92rem;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.18s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .prompt-btn:hover {
+    border-color: var(--muted);
+    background: var(--surface-hover);
+  }
+
+  .prompt-btn.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .prompt-icon { font-size: 1.1rem; }
+
+  #custom-area {
+    margin-top: 0.65rem;
+    overflow: hidden;
+    max-height: 0;
+    transition: max-height 0.25s ease;
+  }
+
+  #custom-area.show { max-height: 80px; }
+
+  #custom-prompt {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.95rem;
+  }
+
+  #custom-prompt:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .llms {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.55rem;
+  }
+
+  .llm-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.85rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.18s ease;
+  }
+
+  .llm-toggle:hover {
+    background: var(--surface-hover);
+  }
+
+  .llm-toggle input { display: none; }
+
+  .llm-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+
+  .llm-toggle:has(input:checked)[data-llm="chatgpt"] .llm-dot { background: var(--chatgpt); box-shadow: 0 0 8px rgba(16, 163, 127, 0.5); }
+  .llm-toggle:has(input:checked)[data-llm="claude"] .llm-dot { background: var(--claude); box-shadow: 0 0 8px rgba(204, 120, 92, 0.5); }
+  .llm-toggle:has(input:checked)[data-llm="gemini"] .llm-dot { background: var(--gemini); box-shadow: 0 0 8px rgba(66, 133, 244, 0.5); }
+  .llm-toggle:has(input:checked)[data-llm="perplexity"] .llm-dot { background: var(--perplexity); box-shadow: 0 0 8px rgba(32, 163, 158, 0.5); }
+
+  .llm-toggle:has(input:checked) {
+    border-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .llm-name { font-size: 0.95rem; }
+
+  #send-all {
+    width: 100%;
+    margin-top: 2rem;
+    padding: 1.15rem;
+    background: var(--accent);
+    color: #1a0e08;
+    border: none;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    letter-spacing: 0.03em;
+  }
+
+  #send-all:hover {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px rgba(255, 120, 73, 0.28);
+  }
+
+  #send-all:active {
+    transform: translateY(0);
+    box-shadow: 0 4px 10px rgba(255, 120, 73, 0.2);
+  }
+
+  #status {
+    margin-top: 1rem;
+    padding: 0.9rem 1.1rem;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    text-align: center;
+    transition: all 0.3s;
+  }
+
+  #status:empty {
+    display: none;
+  }
+
+  #status.success {
+    background: rgba(16, 201, 149, 0.08);
+    color: var(--success);
+    border: 1px solid rgba(16, 201, 149, 0.25);
+  }
+
+  #status.error {
+    background: rgba(255, 104, 104, 0.08);
+    color: var(--error);
+    border: 1px solid rgba(255, 104, 104, 0.25);
+  }
+
+  details.help {
+    margin-top: 2.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem 1.1rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  details.help summary {
+    cursor: pointer;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text);
+    list-style: none;
+    user-select: none;
+  }
+
+  details.help summary::before {
+    content: "+ ";
+    color: var(--accent);
+    font-weight: bold;
+  }
+
+  details.help[open] summary::before {
+    content: "− ";
+  }
+
+  details.help div {
+    margin-top: 0.85rem;
+    line-height: 1.7;
+  }
+
+  details.help kbd {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--text);
+  }
+
+  footer {
+    margin-top: 2.5rem;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* Subtle entrance animation */
+  main > * {
+    animation: fadeUp 0.5s ease both;
+  }
+  header { animation-delay: 0.05s; }
+  .article-section { animation-delay: 0.15s; }
+  .prompt-section { animation-delay: 0.25s; }
+  .llm-section { animation-delay: 0.35s; }
+  .send-section { animation-delay: 0.45s; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>LLM <span class="accent">分發台</span></h1>
+    <p class="subtitle">one paste · four AIs</p>
+  </header>
+
+  <section class="article-section">
+    <div class="section-label">文章內容</div>
+    <textarea id="article" placeholder="把文章貼到這裡..."></textarea>
+    <div class="char-count"><span id="charCount">0</span> 字</div>
+  </section>
+
+  <section class="prompt-section">
+    <div class="section-label">指令</div>
+    <div class="prompts">
+      <button class="prompt-btn" data-prompt="summary">
+        <span class="prompt-icon">📝</span><span>摘要重點</span>
+      </button>
+      <button class="prompt-btn" data-prompt="explain">
+        <span class="prompt-icon">🔍</span><span>解釋疑點</span>
+      </button>
+      <button class="prompt-btn" data-prompt="analyze">
+        <span class="prompt-icon">🧠</span><span>深度分析</span>
+      </button>
+      <button class="prompt-btn" data-prompt="custom">
+        <span class="prompt-icon">✏️</span><span>自訂指令</span>
+      </button>
+    </div>
+    <div id="custom-area">
+      <input type="text" id="custom-prompt" placeholder="例如：請翻譯成繁體中文">
+    </div>
+  </section>
+
+  <section class="llm-section">
+    <div class="section-label">送到哪些 AI</div>
+    <div class="llms">
+      <label class="llm-toggle" data-llm="chatgpt">
+        <input type="checkbox" checked>
+        <span class="llm-dot"></span>
+        <span class="llm-name">ChatGPT</span>
+      </label>
+      <label class="llm-toggle" data-llm="claude">
+        <input type="checkbox" checked>
+        <span class="llm-dot"></span>
+        <span class="llm-name">Claude</span>
+      </label>
+      <label class="llm-toggle" data-llm="gemini">
+        <input type="checkbox" checked>
+        <span class="llm-dot"></span>
+        <span class="llm-name">Gemini</span>
+      </label>
+      <label class="llm-toggle" data-llm="perplexity">
+        <input type="checkbox" checked>
+        <span class="llm-dot"></span>
+        <span class="llm-name">Perplexity</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="send-section">
+    <button id="send-all">一鍵發送 →</button>
+    <div id="status"></div>
+  </section>
+
+  <details class="help">
+    <summary>使用說明</summary>
+    <div>
+      把文章貼到上方框框 → 選一個或多個指令 → 勾選要送到哪些 AI → 按一鍵發送。<br><br>
+      <strong style="color: var(--text)">指令可以複選</strong>：例如同時勾「摘要重點」+「深度分析」，AI 會依序完成這兩件事。<br><br>
+      <strong style="color: var(--accent)">已安裝 Tampermonkey 腳本</strong>：4 個 AI 都會自動送出，你不用做任何事。<br>
+      <strong style="color: var(--text)">沒裝腳本</strong>：ChatGPT / Perplexity 自動送出；Claude 需按 <kbd>Enter</kbd>；Gemini 需 <kbd>Ctrl</kbd>+<kbd>V</kbd> 再按 <kbd>Enter</kbd>。<br><br>
+      • <strong style="color: var(--text)">超長文章</strong>（5000 字以上）：腳本可能無法處理，需在每個分頁手動 <kbd>Ctrl</kbd>+<kbd>V</kbd>。<br>
+      • 第一次按發送時，瀏覽器會擋下多個彈出視窗。請點網址列右側的「彈出視窗已封鎖」圖示 → 選「<strong style="color: var(--accent)">一律允許</strong>」→ 重新發送。<br>
+      • 若 ChatGPT 或 Claude 沒登入，會先要求登入再進入對話。
+    </div>
+  </details>
+
+  <footer>save this file · bookmark · use anytime</footer>
+</main>
+
+<script>
+  // Prompt task descriptions (combinable when multiple are selected)
+  const PROMPT_TASKS = {
+    summary: '摘要核心重點，使用條列式呈現，並標出最重要的概念',
+    explain: '解釋難以理解的部分，包含專有名詞、背景脈絡、邏輯推論',
+    analyze: '深度分析（主要論點與證據強度、可能的盲點或反論、與其他觀點的比較、整體評價）'
+  };
+
+  // LLM URL builders
+  const LLM_URLS = {
+    chatgpt: {
+      // hints=search 是 ChatGPT 官方的「自動送出」標記，沒這個參數只會預填不會送
+      withQuery: q => `https://chatgpt.com/?q=${encodeURIComponent(q)}&hints=search`,
+      blank: 'https://chatgpt.com/'
+    },
+    claude: {
+      withQuery: q => `https://claude.ai/new?q=${encodeURIComponent(q)}`,
+      blank: 'https://claude.ai/new'
+    },
+    perplexity: {
+      withQuery: q => `https://www.perplexity.ai/search?q=${encodeURIComponent(q)}`,
+      blank: 'https://www.perplexity.ai/'
+    },
+    gemini: {
+      // Gemini 絕不用網址帶 prompt（會撞到 CSP / 解析錯誤）
+      // 統一用乾淨網址 + postMessage 由 Tampermonkey 腳本向分發台索取
+      withQuery: null,
+      blank: 'https://gemini.google.com/app'
+    }
+  };
+
+  // URL length limit (browsers/servers vary, ~6000 is safe)
+  const URL_LIMIT = 5500;
+
+  // ── DOM refs ──
+  const articleEl = document.getElementById('article');
+  const charCountEl = document.getElementById('charCount');
+  const customArea = document.getElementById('custom-area');
+  const customPromptEl = document.getElementById('custom-prompt');
+  const statusEl = document.getElementById('status');
+  const sendBtn = document.getElementById('send-all');
+
+  // ── Clipboard helper with fallback chain ──
+  // 1. Try modern Clipboard API (works on https:// pages)
+  // 2. Fallback to legacy execCommand (works on file:// pages)
+  async function copyToClipboard(text) {
+    // Method 1: Modern API
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {
+        console.warn('Modern clipboard API failed, trying fallback:', e);
+      }
+    }
+    // Method 2: Legacy execCommand (works on file://)
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '0';
+      ta.style.width = '1px';
+      ta.style.height = '1px';
+      ta.style.opacity = '0';
+      ta.setAttribute('readonly', '');
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) {
+      console.error('Fallback clipboard also failed:', e);
+      return false;
+    }
+  }
+
+  // Default: all three preset prompts active
+  ['summary', 'explain', 'analyze'].forEach(key => {
+    document.querySelector(`[data-prompt="${key}"]`).classList.add('active');
+  });
+
+  // ── Char count ──
+  articleEl.addEventListener('input', () => {
+    charCountEl.textContent = articleEl.value.length.toLocaleString();
+  });
+
+  // ── Prompt button handling (multi-select / toggle) ──
+  document.querySelectorAll('.prompt-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      btn.classList.toggle('active');
+      // Show/hide custom input based on whether 'custom' is active
+      const customActive = document.querySelector('[data-prompt="custom"]').classList.contains('active');
+      if (customActive) {
+        customArea.classList.add('show');
+        setTimeout(() => customPromptEl.focus(), 200);
+      } else {
+        customArea.classList.remove('show');
+      }
+    });
+  });
+
+  // ── Build the full message ──
+  function buildMessage() {
+    const article = articleEl.value.trim();
+    if (!article) return { error: '請先貼上文章' };
+
+    const activeBtns = Array.from(document.querySelectorAll('.prompt-btn.active'));
+    if (activeBtns.length === 0) return { error: '請選擇至少一個指令' };
+
+    // Collect tasks in order
+    const tasks = [];
+    for (const btn of activeBtns) {
+      const key = btn.dataset.prompt;
+      if (key === 'custom') {
+        const custom = customPromptEl.value.trim();
+        if (!custom) return { error: '已勾選「自訂指令」，請填入指令內容' };
+        tasks.push(custom);
+      } else {
+        tasks.push(PROMPT_TASKS[key]);
+      }
+    }
+
+    // Build prompt — single task vs multiple tasks
+    let prompt;
+    if (tasks.length === 1) {
+      prompt = `請以繁體中文，${tasks[0]}。\n\n文章如下：\n\n`;
+    } else {
+      prompt = '請以繁體中文，針對以下文章依序完成這些任務（每項都要回答）：\n\n';
+      tasks.forEach((t, i) => {
+        prompt += `${i + 1}. ${t}\n`;
+      });
+      prompt += '\n文章如下：\n\n';
+    }
+
+    return { text: prompt + article };
+  }
+
+  // ── Show status ──
+  function showStatus(msg, type) {
+    statusEl.innerHTML = msg;
+    statusEl.className = type;
+  }
+
+  // ── 記住最後一次送出的內容，回應 Gemini 的 postMessage 請求 ──
+  let lastSentText = null;
+  let lastSentTime = 0;
+  window.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'llm_request_prompt' &&
+        lastSentText && (Date.now() - lastSentTime) < 90000) {
+      try { e.source.postMessage({ type: 'llm_prompt', text: lastSentText }, '*'); } catch (err) {}
+    }
+  });
+
+  // ── Send action ──
+  // CRITICAL: window.open() must be called synchronously inside the click handler
+  // (before any await), otherwise browsers block all but the first popup.
+  sendBtn.addEventListener('click', () => {
+    const { text, error } = buildMessage();
+    if (error) {
+      showStatus(error, 'error');
+      return;
+    }
+
+    const checkedLLMs = Array.from(document.querySelectorAll('.llm-toggle input:checked'))
+      .map(input => input.closest('.llm-toggle').dataset.llm);
+
+    if (checkedLLMs.length === 0) {
+      showStatus('請至少選一個 AI', 'error');
+      return;
+    }
+
+    // Decide whether to use URL pre-fill or open blank
+    const useUrlPrefill = text.length < URL_LIMIT;
+
+    // STEP 1: 記住這次的內容（讓 Gemini 可以透過 postMessage 來取）
+    lastSentText = text;
+    lastSentTime = Date.now();
+
+    // STEP 2: Open all tabs synchronously (must happen BEFORE any await)
+    const needPaste = [];
+    const blockedTabs = [];
+    checkedLLMs.forEach(llm => {
+      const config = LLM_URLS[llm];
+      let url;
+      if (useUrlPrefill && config.withQuery) {
+        url = config.withQuery(text);
+      } else {
+        url = config.blank;
+        needPaste.push(llm.charAt(0).toUpperCase() + llm.slice(1));
+      }
+      // 不傳第三個參數 → 瀏覽器會開成「同視窗的新分頁」而不是獨立視窗
+      // （opener 連線現代 Chrome 基本切斷，Gemini 改用剪貼簿方案，所以不再需要 opener）
+      const win = window.open(url, '_blank');
+      if (!win || win.closed) {
+        blockedTabs.push(llm.charAt(0).toUpperCase() + llm.slice(1));
+      }
+    });
+
+    // STEP 2: Now handle clipboard (async — popup gesture already used above)
+    copyToClipboard(text).then(clipboardOk => {
+      // Build status message
+      const openedCount = checkedLLMs.length - blockedTabs.length;
+      let msg = `✓ 已開啟 ${openedCount} 個分頁`;
+
+      if (blockedTabs.length > 0) {
+        msg = `⚠️ 只開了 ${openedCount} 個分頁，${blockedTabs.join(' / ')} 被瀏覽器擋下`;
+        msg += `<br><span style="opacity:0.85; font-size:0.82rem;">請點擊網址列右側的「彈出視窗已封鎖」圖示，選「一律允許此網站開啟彈出視窗」</span>`;
+        showStatus(msg, 'error');
+        return;
+      }
+
+      if (clipboardOk) {
+        msg += '，文字已複製';
+        if (needPaste.length > 0) {
+          msg += `<br><span style="opacity:0.85; font-size:0.82rem;">${needPaste.join(' / ')} 需要按 Ctrl+V 貼上後再按 Enter</span>`;
+        } else {
+          msg += '<br><span style="opacity:0.85; font-size:0.82rem;">在每個分頁按 Enter 送出即可</span>';
+        }
+        showStatus(msg, 'success');
+      } else {
+        // Clipboard failed — offer manual copy button
+        msg += '<br><span style="opacity:0.85; font-size:0.82rem;">剪貼簿被瀏覽器擋下，請手動複製：</span>';
+        msg += '<br><button id="manual-copy-btn" style="margin-top:0.5rem; padding:0.5rem 1rem; background:var(--accent); color:#1a0e08; border:none; border-radius:6px; font-family:inherit; font-weight:700; cursor:pointer;">點此複製文字</button>';
+        showStatus(msg, 'success');
+        document.getElementById('manual-copy-btn').addEventListener('click', async () => {
+          const ok = await copyToClipboard(text);
+          const btn = document.getElementById('manual-copy-btn');
+          if (ok) {
+            btn.textContent = '✓ 已複製';
+            btn.style.background = 'var(--success)';
+          } else {
+            btn.textContent = '✗ 還是失敗';
+            btn.style.background = 'var(--error)';
+          }
+        });
+      }
+    });
+  });
+
+  // ── Keyboard shortcut: Ctrl/Cmd + Enter to send ──
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      sendBtn.click();
+    }
+  });
+</script>
+</body>
+</html>
